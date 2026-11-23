@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinSynth Transaction Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: fixed instrument header over a tabbed workbench, slate neutrals with one amber accent, coral for real data and teal for synthetic. */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #eceef1;
+  --ink: #1b1f26;
+  --ink-dim: #5d6673;
+  --line: #d4d8de;
+  --accent: #b7791f;
+  --real: #c7444a;
+  --synth: #227d72;
+  --warn: #9a6a00;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171c;
+    --panel: #1c2027;
+    --panel-2: #242933;
+    --ink: #e8eaee;
+    --ink-dim: #99a2b0;
+    --line: #333a45;
+    --accent: #e0a94a;
+    --real: #e8767c;
+    --synth: #5cc0b2;
+    --warn: #e0b964;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171c;
+  --panel: #1c2027;
+  --panel-2: #242933;
+  --ink: #e8eaee;
+  --ink-dim: #99a2b0;
+  --line: #333a45;
+  --accent: #e0a94a;
+  --real: #e8767c;
+  --synth: #5cc0b2;
+  --warn: #e0b964;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 20px 18px 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.5rem; letter-spacing: -0.015em; }
+h2 { font-size: 1.05rem; letter-spacing: -0.01em; }
+h3 { font-size: 0.83rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-dim); font-weight: 600; }
+p { margin: 0 0 10px; max-width: 68ch; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+header.top {
+  border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 16px;
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: space-between;
+}
+.sub { color: var(--ink-dim); font-size: 0.9rem; margin: 4px 0 0; }
+.facts { display: flex; gap: 18px; flex-wrap: wrap; }
+.fact { display: flex; flex-direction: column; }
+.fact b { font-family: var(--font-mono); font-size: 1.05rem; font-weight: 600; }
+.fact span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-dim); }
+
+nav.tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+nav.tabs button {
+  font-family: var(--font-display); font-size: 0.88rem; font-weight: 600;
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--ink-dim); padding: 9px 14px; cursor: pointer;
+}
+nav.tabs button:hover { color: var(--ink); }
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs button:focus-visible, .btn:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-bottom: 14px; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+
+label.field { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-dim); font-weight: 600; }
+select, input[type="number"] {
+  font-family: var(--font-mono); font-size: 0.9rem; padding: 7px 9px;
+  background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 4px;
+}
+.btn {
+  font-family: var(--font-display); font-weight: 600; font-size: 0.88rem;
+  background: var(--accent); color: #fff; border: none; border-radius: 4px;
+  padding: 9px 16px; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn:active { transform: translateY(1px); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { background: var(--panel-2); color: var(--ink-dim); border: none; padding: 7px 14px; cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 0.85rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { background: var(--panel-2); font-family: var(--font-display); font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-dim); position: sticky; top: 0; }
+td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr:last-child td { border-bottom: none; }
+
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; padding: 2px 7px; border-radius: 10px; border: 1px solid currentColor; }
+.pill.real { color: var(--real); }
+.pill.synth { color: var(--synth); }
+.pill.warn { color: var(--warn); }
+
+.legend { display: flex; gap: 14px; font-size: 0.8rem; color: var(--ink-dim); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+.note { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; color: var(--ink-dim); font-size: 0.9rem; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--panel-2); border-radius: 4px; padding: 10px 12px; }
+.stat b { display: block; font-family: var(--font-mono); font-size: 1.25rem; font-weight: 600; }
+.stat span { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-dim); }
+.stat small { display: block; font-size: 0.78rem; color: var(--ink-dim); margin-top: 3px; }
+svg text { font-family: var(--font-mono); font-size: 10px; fill: var(--ink-dim); }
+footer { color: var(--ink-dim); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 20px; }
+.loading { padding: 40px; text-align: center; color: var(--ink-dim); font-family: var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="root"><div class="loading">Loading generator weights...</div></div>
+
+<script src="vendor/react.min.js"></script>
+<script src="vendor/react-dom.min.js"></script>
+<script src="vendor/htm.umd.js"></script>
+<script>
+const { useState, useEffect, useMemo, createElement } = React;
+const html = htm.bind(createElement);
+
+/* ---------- numeric helpers ---------- */
+function b64ToFloats(s) {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
+function reshape(flat, rows, cols) {
+  const out = [];
+  for (let r = 0; r < rows; r++) out.push(Array.from(flat.subarray(r * cols, (r + 1) * cols)));
+  return out;
+}
+let spare = null;
+function gauss() {
+  if (spare !== null) { const v = spare; spare = null; return v; }
+  let u = 0, v = 0, s = 0;
+  do { u = Math.random() * 2 - 1; v = Math.random() * 2 - 1; s = u * u + v * v; } while (s >= 1 || s === 0);
+  const m = Math.sqrt(-2 * Math.log(s) / s);
+  spare = v * m;
+  return u * m;
+}
+
+/* ---------- generator forward pass, identical to the trained Keras model ---------- */
+function makeGenerator(spec) {
+  const emb = reshape(b64ToFloats(spec.embedding), 2, spec.embedding_dim);
+  const blocks = spec.blocks.map(b => ({
+    W: b64ToFloats(b.W), shape: b.shape, b: b64ToFloats(b.b), act: b.act,
+    scale: b.bn_scale ? b64ToFloats(b.bn_scale) : null,
+    shift: b.bn_shift ? b64ToFloats(b.bn_shift) : null,
+  }));
+  return function generate(n, label) {
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      let h = new Float32Array(spec.noise_dim + spec.embedding_dim);
+      for (let j = 0; j < spec.noise_dim; j++) h[j] = gauss();
+      for (let j = 0; j < spec.embedding_dim; j++) h[spec.noise_dim + j] = emb[label][j];
+      for (const blk of blocks) {
+        const [inD, outD] = blk.shape;
+        const o = new Float32Array(outD);
+        for (let k = 0; k < outD; k++) {
+          let acc = blk.b[k];
+          for (let j = 0; j < inD; j++) acc += h[j] * blk.W[j * outD + k];
+          o[k] = acc;
+        }
+        if (blk.act === "relu") {
+          for (let k = 0; k < outD; k++) { const v = o[k] * blk.scale[k] + blk.shift[k]; o[k] = v > 0 ? v : 0; }
+        } else {
+          for (let k = 0; k < outD; k++) o[k] = Math.tanh(o[k]);
+        }
+        h = o;
+      }
+      rows.push(Array.from(h));
+    }
+    return rows;
+  };
+}
+
+/* ---------- scaling back to transaction units ---------- */
+function makeInverse(scaler) {
+  return row => row.map((v, j) => (v + 1) / 2 * (scaler.max[j] - scaler.min[j]) + scaler.min[j]);
+}
+
+function ksStat(a, b) {
+  const x = [...a].sort((p, q) => p - q), y = [...b].sort((p, q) => p - q);
+  let i = 0, j = 0, d = 0;
+  while (i < x.length && j < y.length) {
+    const v = Math.min(x[i], y[j]);
+    while (i < x.length && x[i] <= v) i++;
+    while (j < y.length && y[j] <= v) j++;
+    d = Math.max(d, Math.abs(i / x.length - j / y.length));
+  }
+  return d;
+}
+function histogram(values, lo, hi, bins) {
+  const counts = new Array(bins).fill(0);
+  for (const v of values) {
+    let k = Math.floor((v - lo) / (hi - lo) * bins);
+    if (k < 0) k = 0; if (k >= bins) k = bins - 1;
+    counts[k]++;
+  }
+  const total = values.length || 1;
+  return counts.map(c => c / total);
+}
+const fmt = (v, d = 3) => Number.isFinite(v) ? v.toFixed(d) : "n/a";
+
+/* ---------- chart pieces ---------- */
+function Histogram({ real, synth, lo, hi, label }) {
+  const bins = 42;
+  const hr = histogram(real, lo, hi, bins), hs = histogram(synth, lo, hi, bins);
+  const peak = Math.max(...hr, ...hs) || 1;
+  const W = 560, H = 190, pad = 28;
+  const bw = (W - pad * 2) / bins;
+  const bar = (vals, color, offset) => vals.map((v, i) => html`
+    <rect key=${color + i} x=${pad + i * bw + offset} y=${H - pad - (v / peak) * (H - pad * 1.6)}
+          width=${bw / 2 - 0.5} height=${(v / peak) * (H - pad * 1.6)} fill=${color} opacity="0.85" />`);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(t => lo + t * (hi - lo));
+  return html`
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label=${"Distribution of " + label}>
+      <line x1=${pad} y1=${H - pad} x2=${W - pad} y2=${H - pad} stroke="var(--line)" />
+      ${bar(hr, "var(--real)", 0)}
+      ${bar(hs, "var(--synth)", bw / 2)}
+      ${ticks.map((t, i) => html`<text key=${"t" + i} x=${pad + i * (W - pad * 2) / 4} y=${H - pad + 14} text-anchor="middle">${fmt(t, 2)}</text>`)}
+      <text x=${W / 2} y=${H - 4} text-anchor="middle">${label}</text>
+    </svg>`;
+}
+
+function PrAucChart({ rows, baseline }) {
+  const W = 560, H = 240, padL = 46, padB = 58, padT = 14;
+  const lo = 0.82, hi = 0.89;
+  const n = rows.length;
+  const bw = (W - padL - 14) / n;
+  const yOf = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  const yBase = yOf(baseline);
+  return html`
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="PR-AUC by condition">
+      ${[0.82, 0.84, 0.86, 0.88].map(g => html`
+        <g key=${g}>
+          <line x1=${padL} y1=${yOf(g)} x2=${W - 8} y2=${yOf(g)} stroke="var(--line)" stroke-dasharray="2 3" />
+          <text x=${padL - 6} y=${yOf(g) + 3} text-anchor="end">${g.toFixed(2)}</text>
+        </g>`)}
+      ${rows.map((r, i) => html`
+        <g key=${r.label}>
+          <rect x=${padL + i * bw + bw * 0.16} y=${yOf(r.value)} width=${bw * 0.68}
+                height=${Math.max(1, H - padB - yOf(r.value))}
+                fill=${r.highlight ? "var(--accent)" : "var(--synth)"} opacity="0.88" />
+          <line x1=${padL + i * bw + bw * 0.5} y1=${yOf(r.value - r.sd)} x2=${padL + i * bw + bw * 0.5}
+                y2=${yOf(r.value + r.sd)} stroke="var(--ink)" stroke-width="1.2" />
+          <text x=${padL + i * bw + bw * 0.5} y=${yOf(r.value) - 5} text-anchor="middle">${r.value.toFixed(3)}</text>
+          <text x=${padL + i * bw + bw * 0.5} y=${H - padB + 14} text-anchor="middle">${r.label}</text>
+          <text x=${padL + i * bw + bw * 0.5} y=${H - padB + 26} text-anchor="middle">${r.sublabel}</text>
+        </g>`)}
+      <line x1=${padL} y1=${yBase} x2=${W - 8} y2=${yBase} stroke="var(--real)" stroke-width="1.5" />
+      <text x=${W - 10} y=${yBase - 5} text-anchor="end" style=${{fill: "var(--real)"}}>no augmentation ${baseline.toFixed(3)}</text>
+    </svg>`;
+}
+
+/* ---------- views ---------- */
+const SHOW_COLS = ["Hour", "Amount", "V14", "V10", "V12", "V4", "V17"];
+
+function GenerateView({ generate, inverse, features }) {
+  const [label, setLabel] = useState(1);
+  const [count, setCount] = useState(12);
+  const [rows, setRows] = useState([]);
+  const [stamp, setStamp] = useState(0);
+
+  useEffect(() => {
+    const raw = generate(count, label);
+    setRows(raw.map(r => {
+      const u = inverse(r);
+      const rec = {};
+      features.forEach((f, j) => { rec[f] = u[j]; });
+      rec.Amount = Math.expm1(rec.AmountLog);
+      return rec;
+    }));
+  }, [label, count, stamp]);
+
+  const csv = () => {
+    const head = features.filter(f => f !== "AmountLog").concat("Amount").join(",");
+    const body = rows.map(r => features.filter(f => f !== "AmountLog").map(f => r[f].toFixed(5)).concat(r.Amount.toFixed(2)).join(",")).join("\n");
+    navigator.clipboard.writeText(head + "\n" + body).catch(() => {});
+  };
+
+  return html`
+    <section>
+      <div class="panel">
+        <div class="row">
+          <label class="field">Class to generate
+            <div class="seg">
+              <button onClick=${() => setLabel(1)} aria-pressed=${label === 1}>Fraud</button>
+              <button onClick=${() => setLabel(0)} aria-pressed=${label === 0}>Legitimate</button>
+            </div>
+          </label>
+          <label class="field" for="cnt">Rows
+            <input id="cnt" type="number" min="1" max="200" value=${count}
+                   onChange=${e => setCount(Math.max(1, Math.min(200, +e.target.value || 1)))} style=${{width: "90px"}} />
+          </label>
+          <button class="btn" onClick=${() => setStamp(s => s + 1)}>Generate again</button>
+          <button class="btn ghost" onClick=${csv}>Copy as CSV</button>
+        </div>
+        <p class="sub" style=${{marginTop: "10px"}}>
+          The balanced conditional generator runs in this page. Each row is a fresh sample from
+          a 32-dimensional noise vector conditioned on the class label, mapped back to
+          transaction units through the scaler fitted on the training partition.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>Generated transactions <span class="pill ${label === 1 ? "real" : "synth"}">${label === 1 ? "class 1, fraud" : "class 0, legitimate"}</span></h3>
+        <div class="tablewrap" style=${{maxHeight: "420px", overflowY: "auto", marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>#</th>${SHOW_COLS.map(c => html`<th key=${c}>${c}</th>`)}</tr></thead>
+            <tbody>
+              ${rows.map((r, i) => html`
+                <tr key=${i}>
+                  <td>${i + 1}</td>
+                  ${SHOW_COLS.map(c => html`<td key=${c}>${c === "Amount" ? r.Amount.toFixed(2) : c === "Hour" ? r.Hour.toFixed(2) : r[c].toFixed(4)}</td>`)}
+                </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style=${{marginTop: "8px"}}>Showing hour, amount and the five features that separate the classes most strongly. All 30 features are included in the CSV copy.</p>
+      </div>
+    </section>`;
+}
+
+function CompareView({ generate, reference, features }) {
+  const [feat, setFeat] = useState("V14");
+  const [n, setN] = useState(2000);
+  const [stamp, setStamp] = useState(0);
+  const j = features.indexOf(feat);
+
+  const synth = useMemo(() => generate(n, 1).map(r => r[j]), [feat, n, stamp]);
+  const real = useMemo(() => reference.fraud.map(r => r[j]), [feat]);
+  const realLegit = useMemo(() => reference.legit.map(r => r[j]), [feat]);
+
+  const lo = Math.min(...real, ...synth), hi = Math.max(...real, ...synth);
+  const ks = ksStat(real, synth);
+  const ksLegit = ksStat(real, realLegit);
+
+  return html`
+    <section>
+      <div class="panel">
+        <div class="row">
+          <label class="field" for="feat">Feature
+            <select id="feat" value=${feat} onChange=${e => setFeat(e.target.value)}>
+              ${features.map(f => html`<option key=${f} value=${f}>${f}</option>`)}
+            </select>
+          </label>
+          <label class="field" for="nn">Synthetic rows
+            <select id="nn" value=${n} onChange=${e => setN(+e.target.value)}>
+              ${[500, 2000, 5000].map(v => html`<option key=${v} value=${v}>${v}</option>`)}
+            </select>
+          </label>
+          <button class="btn ghost" onClick=${() => setStamp(s => s + 1)}>Resample</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="legend">
+          <span><i style=${{background: "var(--real)"}}></i>Real fraud, ${real.length} rows</span>
+          <span><i style=${{background: "var(--synth)"}}></i>Synthetic fraud, ${synth.length} rows</span>
+        </div>
+        <${Histogram} real=${real} synth=${synth} lo=${lo} hi=${hi} label=${feat + ", scaled units"} />
+        <div class="stat-row" style=${{marginTop: "10px"}}>
+          <div class="stat"><span>KS, synthetic vs real fraud</span><b>${fmt(ks)}</b><small>0 means the two distributions match</small></div>
+          <div class="stat"><span>KS, real legitimate vs real fraud</span><b>${fmt(ksLegit)}</b><small>how far apart the two real classes sit</small></div>
+        </div>
+        <p class="note" style=${{marginTop: "12px"}}>
+          Marginal distributions match closely, yet a classifier trained to tell real fraud from
+          synthetic fraud still reaches ROC-AUC 0.95. Matching one feature at a time is not the
+          same as matching the joint distribution.
+        </p>
+      </div>
+    </section>`;
+}
+
+function ResultsView({ metrics }) {
+  const [clf, setClf] = useState("xgboost");
+  const names = {
+    A_original: "original", B_ros: "oversample", C_smote: "SMOTE",
+    D_gan: "GAN", E_cgan: "cGAN", F_cgan_bal: "cGAN bal",
+  };
+  const sum = metrics.summary.filter(r => r.classifier === clf);
+  const base = sum.find(r => r.condition === "A_original");
+  const best = {};
+  sum.filter(r => r.condition !== "A_original").forEach(r => {
+    if (!best[r.condition] || r.pr_auc > best[r.condition].pr_auc) best[r.condition] = r;
+  });
+  const chart = Object.values(best)
+    .sort((a, b) => b.pr_auc - a.pr_auc)
+    .map(r => ({
+      label: names[r.condition], sublabel: "r=" + r.ratio,
+      value: r.pr_auc, sd: r.pr_auc_sd || 0,
+      highlight: r.condition.startsWith("E_") || r.condition.startsWith("F_"),
+    }));
+  const paired = metrics.paired.filter(r => r.classifier === clf)
+    .sort((a, b) => b.delta_pr_auc - a.delta_pr_auc);
+
+  return html`
+    <section>
+      <div class="panel">
+        <div class="row" style=${{justifyContent: "space-between"}}>
+          <div>
+            <h2>No augmentation method beat the imbalanced original</h2>
+            <p class="sub">Six conditions, three augmentation ratios, five seeds each, all scored on the same locked test partition of 56,962 transactions containing 98 real fraud cases.</p>
+          </div>
+          <div class="seg">
+            <button onClick=${() => setClf("xgboost")} aria-pressed=${clf === "xgboost"}>XGBoost</button>
+            <button onClick=${() => setClf("logreg")} aria-pressed=${clf === "logreg"}>Logistic</button>
+          </div>
+        </div>
+      </div>
+
+      ${clf === "xgboost" ? html`
+        <div class="panel">
+          <h3>Best ratio per condition, PR-AUC</h3>
+          <${PrAucChart} rows=${chart} baseline=${base.pr_auc} />
+          <p class="sub">Bars show the mean of 5 seeds, the vertical line one standard deviation.</p>
+        </div>` : null}
+
+      <div class="panel">
+        <h3>Change against no augmentation, paired by seed</h3>
+        <div class="tablewrap" style=${{marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>Condition</th><th>Ratio</th><th>Delta PR-AUC</th><th>p value</th><th>Verdict</th></tr></thead>
+            <tbody>
+              ${paired.map(r => html`
+                <tr key=${r.condition + r.ratio}>
+                  <td>${names[r.condition]}</td>
+                  <td>${r.ratio}</td>
+                  <td style=${{ color: r.delta_pr_auc > 0 ? "var(--synth)" : "var(--real)" }}>
+                    ${r.delta_pr_auc > 0 ? "+" : ""}${fmt(r.delta_pr_auc, 4)}</td>
+                  <td>${fmt(r.p_value, 3)}</td>
+                  <td>${r.p_value < 0.05 ? (r.delta_pr_auc > 0 ? "better" : "worse") : "no difference"}</td>
+                </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <p class="note" style=${{marginTop: "12px"}}>
+          Only two results reach significance at the 0.05 level, and both are losses rather than gains.
+          Generated fraud rows neither helped nor, at moderate ratios, meaningfully hurt.
+        </p>
+      </div>
+    </section>`;
+}
+
+function QualityView({ metrics }) {
+  const q = metrics.quality;
+  const names = { baseline: "Baseline GAN", cgan: "cGAN, naive batching", cgan_bal: "cGAN, balanced batching" };
+  const fid = metrics.fidelity;
+  return html`
+    <section>
+      <div class="panel">
+        <h2>Can synthetic fraud stand in for real fraud?</h2>
+        <p class="sub">Three tests that per-feature statistics cannot answer. All run against the 394 real fraud rows in the training partition.</p>
+        <div class="stat-row" style=${{marginTop: "12px"}}>
+          ${Object.keys(names).map(k => html`
+            <div class="stat" key=${k}>
+              <span>${names[k]}</span>
+              <b>${Math.round(q[k].tstr_retention * 100)}%</b>
+              <small>of real-data PR-AUC retained when the classifier is trained on synthetic fraud only</small>
+            </div>`)}
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Test detail</h3>
+        <div class="tablewrap" style=${{marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>Model</th><th>Detection ROC-AUC</th><th>TSTR PR-AUC</th><th>TRTR PR-AUC</th><th>NN distance ratio</th></tr></thead>
+            <tbody>
+              ${Object.keys(names).map(k => html`
+                <tr key=${k}>
+                  <td>${names[k]}</td>
+                  <td>${fmt(q[k].detection_auc)}</td>
+                  <td>${fmt(q[k].tstr_pr_auc)}</td>
+                  <td>${fmt(q[k].trtr_pr_auc)}</td>
+                  <td>${fmt(q[k].ratio)}</td>
+                </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <ul class="sub" style=${{marginTop: "10px", paddingLeft: "18px"}}>
+          <li><b>Detection</b>: a classifier separating real from synthetic. 0.5 would mean indistinguishable, so every model is still identifiable.</li>
+          <li><b>TSTR</b>: trained on synthetic fraud, tested on real. Compared against TRTR, trained on real fraud.</li>
+          <li><b>NN distance ratio</b>: distance from synthetic rows to the nearest real training row, divided by the real-to-real distance. Values near or above 1 mean no memorisation.</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <h3>Distributional fidelity</h3>
+        <div class="tablewrap" style=${{marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>Model</th><th>KS mean</th><th>Wasserstein</th><th>Correlation error</th><th>Spread ratio</th></tr></thead>
+            <tbody>
+              ${fid.map(r => html`
+                <tr key=${r.model}>
+                  <td>${r.model}</td>
+                  <td>${fmt(r["KS mean"])}</td>
+                  <td>${fmt(r.Wasserstein)}</td>
+                  <td>${fmt(r["Corr Frobenius"], 2)}</td>
+                  <td>${fmt(r["Spread ratio"])}</td>
+                </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <p class="note" style=${{marginTop: "12px"}}>
+          The naive cGAN is four times worse on every fidelity measure, because fraud was only
+          0.78 percent of each training batch. Drawing batches half fraud and half legitimate
+          fixed it with no architectural change.
+        </p>
+      </div>
+    </section>`;
+}
+
+/* ---------- shell ---------- */
+function App({ data }) {
+  const [tab, setTab] = useState(location.hash.replace("#", "") || "generate");
+  useEffect(() => {
+    const on = () => setTab(location.hash.replace("#", "") || "generate");
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  const go = t => { location.hash = t; setTab(t); };
+
+  const tabs = [
+    ["generate", "Generate"], ["compare", "Compare"],
+    ["results", "Detection results"], ["quality", "Synthetic quality"],
+  ];
+  const m = data.metrics.manifest;
+
+  return html`
+    <div class="wrap">
+      <header class="top">
+        <div>
+          <h1>FinSynth</h1>
+          <p class="sub">Conditional GAN for synthetic financial transactions, tested on imbalanced fraud classification</p>
+        </div>
+        <div class="facts">
+          <div class="fact"><b>${m.raw_rows.toLocaleString()}</b><span>transactions</span></div>
+          <div class="fact"><b>${m.raw_fraud}</b><span>fraud, ${(100 * m.raw_fraud / m.raw_rows).toFixed(3)}%</span></div>
+          <div class="fact"><b>${m.test_fraud}</b><span>fraud in locked test</span></div>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        ${tabs.map(([k, lab]) => html`
+          <button key=${k} role="tab" aria-selected=${tab === k} onClick=${() => go(k)}>${lab}</button>`)}
+      </nav>
+
+      ${tab === "generate" ? html`<${GenerateView} generate=${data.generate} inverse=${data.inverse} features=${data.features} />` : null}
+      ${tab === "compare" ? html`<${CompareView} generate=${data.generate} reference=${data.reference} features=${data.features} />` : null}
+      ${tab === "results" ? html`<${ResultsView} metrics=${data.metrics} />` : null}
+      ${tab === "quality" ? html`<${QualityView} metrics=${data.metrics} />` : null}
+
+      <footer>
+        Generator: conditional GAN, balanced batching, 300 epochs, 48,574 parameters, running in this page.
+        Dataset: ULB credit card fraud detection. The train and test split was fixed before any
+        scaling or resampling, and the test partition was never resampled or used to fit anything.
+      </footer>
+    </div>`;
+}
+
+Promise.all([
+  fetch("data/generator.json").then(r => r.json()),
+  fetch("data/scaler.json").then(r => r.json()),
+  fetch("data/reference.json").then(r => r.json()),
+  fetch("data/metrics.json").then(r => r.json()),
+]).then(([gen, scaler, ref, metrics]) => {
+  const data = {
+    generate: makeGenerator(gen),
+    inverse: makeInverse(scaler),
+    features: gen.features,
+    reference: {
+      fraud: reshape(b64ToFloats(ref.real_fraud), ref.real_fraud_shape[0], ref.real_fraud_shape[1]),
+      legit: reshape(b64ToFloats(ref.real_legit_sample), ref.real_legit_shape[0], ref.real_legit_shape[1]),
+    },
+    metrics,
+  };
+  ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} data=${data} />`);
+}).catch(e => {
+  document.getElementById("root").innerHTML =
+    '<div class="loading">Could not load model data: ' + e.message + '</div>';
+});
+</script>
+</body>
+</html>

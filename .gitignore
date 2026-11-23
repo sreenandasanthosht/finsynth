@@ -1,0 +1,25 @@
+# data (too large for git, download from Kaggle)
+data/raw/*.csv
+data/raw/*.zip
+data/processed/*.npz
+data/processed/*.pkl
+data/processed/*.joblib
+
+# model checkpoints: trained weights are kept, optimiser states are not
+# (they only matter for resuming an interrupted training run)
+checkpoints/*_optimizers.npz
+checkpoints/*_demo_*
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# logs
+logs/
+*.log
+
+# keep empty directory structure
+!**/.gitkeep

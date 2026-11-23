@@ -1,0 +1,25 @@
+# Full training and analysis environment (not needed to run the deployed app).
+# Python 3.10. Install with: pip install -r requirements-dev.txt
+# TensorFlow (CPU build) is used instead of PyTorch: see README, Environment notes.
+
+# core
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+
+# modelling
+tensorflow-cpu==2.21.0
+scikit-learn==1.7.2
+xgboost==3.2.0
+imbalanced-learn==0.14.2
+
+# visualisation
+matplotlib==3.10.9
+seaborn==0.13.2
+
+# app
+streamlit==1.65.0
+
+# notebooks (install separately if running notebooks locally)
+# jupyter
+# ipykernel
