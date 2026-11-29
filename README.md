@@ -4,7 +4,33 @@ Conditional GAN-based synthetic financial transaction generation for imbalanced
 fraud classification.
 
 MSc Data Science, Generative AI semester project.
-Author: Sreenanda T
+Course: MDS 510A-5 Applied Generative AI, CHRIST (Deemed to be University).
+Author: Sreenanda T (2548051)
+
+## Submission map
+
+The assignment has four phases. Each is located as follows.
+
+| Phase | Deliverable | Where |
+|---|---|---|
+| 1 | Comparative study (report) | `docs/phase1_comparative_study.md`, Section 5 of `docs/FinSynth_Project_Report.pdf` |
+| 2 | Bottleneck selection (proposal) | `docs/phase2_bottleneck_proposal.md`, Section 6 of the report |
+| 3 | Implementation and benchmarking (code) | `src/`, `notebooks/`, `checkpoints/`, `results/`, Section 7 of the report, `RESULTS.md` |
+| 4 | Real-world deployment (demo) | `app/streamlit_app.py`, screenshots in `results/screenshots/`, Section 8 of the report |
+
+The full report is `docs/FinSynth_Project_Report.pdf`. References are in
+`docs/references.md`.
+
+## Headline results
+
+- Class-balanced batching cut the mean Kolmogorov-Smirnov statistic against
+  real fraud from 0.401 to 0.102 and raised train-on-synthetic test-on-real
+  retention from 39 to 93 percent, with no change to the architecture.
+- No augmentation method significantly improved Precision-Recall AUC over the
+  original imbalanced data across 160 runs, and SMOTE at full balance
+  significantly degraded it.
+- The exported generator produces about 570,000 records per second on two CPU
+  cores.
 
 ## Research question
 
@@ -12,8 +38,9 @@ Does class-conditioned synthetic data generation provide measurable benefit over
 conventional oversampling when training fraud classifiers on highly imbalanced
 transaction data?
 
-A standard GAN serves as the baseline architecture. A Conditional GAN (cGAN) is
-the proposed improvement. Both are compared against the original imbalanced
+Phase 3 benchmarks a baseline conditional GAN (uniform batching) against an
+improved one (class-balanced batching), with an unconditional GAN as a
+reference. Synthetic augmentation is compared against the original imbalanced
 dataset, random oversampling, and SMOTE.
 
 ## Dataset
@@ -52,7 +79,7 @@ invalid results.
 | A | Original imbalanced |
 | B | Random oversampling |
 | C | SMOTE |
-| D | Baseline GAN augmented |
+| D | Unconditional GAN augmented |
 | E | cGAN augmented (naive batching) |
 | F | cGAN augmented (balanced batching) |
 
@@ -75,6 +102,7 @@ results unstable.
 
 ## Repository layout
 
+    docs/                  report, Phase 1 and Phase 2 documents, references
     data/raw/              creditcard.csv (not tracked)
     data/processed/        locked splits and fitted scaler
     notebooks/             01_eda, 02_baseline_gan, 03_conditional_gan, 04_evaluation
@@ -87,8 +115,9 @@ results unstable.
       similarity.py        KS, Wasserstein, correlation, detection test
     results/figures/       plots
     results/metrics/       metrics CSVs
-    checkpoints/           saved model weights (not tracked)
+    checkpoints/           final generator and discriminator weights (optimiser state not tracked)
     app/streamlit_app.py   demonstration app
+    results/screenshots/   application screenshots used in the report
 
 ## Setup
 
@@ -96,7 +125,7 @@ results unstable.
 
 ## Demonstration app
 
-`app/streamlit_app.py` is the deployed application. It runs the trained
+`app/streamlit_app.py` is the demonstration application. It runs the trained
 generator directly in numpy from the weights exported by `src/export_web.py`,
 so it needs neither TensorFlow nor the training checkpoints. Four tabs cover
 live generation, distribution comparison against real fraud, the detection
